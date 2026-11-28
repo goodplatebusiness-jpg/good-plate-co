@@ -39,3 +39,17 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+/app/generated/prisma
+
+# internal documents & backups
+Yogita Patil_Business Requirement.xlsx
+*.dump
+*.bak
+*.backup*.prisma
+
+# local AI agent tooling
+.agents/
+.claude/
+.windsurf/
+skills-lock.json

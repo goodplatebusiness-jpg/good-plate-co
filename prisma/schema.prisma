@@ -1,0 +1,1117 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id                     String                  @id @default(uuid())
+  email                  String                  @unique
+  phone                  String?                 @unique
+  passwordHash           String
+  status                 String                  @default("ACTIVE")
+  emailVerifiedAt        DateTime?
+  phoneVerifiedAt        DateTime?
+  createdAt              DateTime                @default(now())
+  updatedAt              DateTime                @updatedAt
+  addresses              Address[]
+  couponUsages           CouponUsage[]
+  allergies              CustomerAllergy[]
+  profile                CustomerProfile?
+  deliveries             Delivery[]
+  feedbackSuggestions    FeedbackSuggestion[]
+  loyaltyAccount         LoyaltyAccount?
+  orders                 Order[]
+  payments               Payment[]
+  subscriptions          Subscription[]
+  userRoles              UserRole[]
+  marketingConsents      MarketingConsent[]
+  referralsSent          Referral[]              @relation("Referrer")
+  referralsReceived      Referral[]              @relation("Referred")
+  customerServiceTickets CustomerServiceTicket[]
+}
+
+model FeedbackSuggestion {
+  id            String    @id @default(uuid())
+  userId        String
+  type          String
+  category      String?
+  subject       String?
+  message       String
+  rating        Int?
+  orderId       String?
+  mealId        String?
+  status        String    @default("PENDING")
+  adminResponse String?
+  respondedAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  meal          Meal?     @relation(fields: [mealId], references: [id])
+  order         Order?    @relation(fields: [orderId], references: [id])
+  user          User      @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([orderId])
+  @@index([mealId])
+  @@index([status])
+}
+
+model CustomerProfile {
+  id                 String              @id @default(uuid())
+  userId             String              @unique
+  firstName          String
+  lastName           String
+  dateOfBirth        DateTime?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  customerPreference CustomerPreference?
+  user               User                @relation(fields: [userId], references: [id])
+}
+
+model Address {
+  id            String     @id @default(uuid())
+  userId        String
+  label         String?
+  recipientName String
+  phone         String
+  addressLine1  String
+  addressLine2  String?
+  landmark      String?
+  city          String
+  state         String
+  postalCode    String
+  country       String
+  isDefault     Boolean    @default(false)
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  user          User       @relation(fields: [userId], references: [id])
+  deliveries    Delivery[]
+
+  @@index([userId])
+}
+
+model Allergen {
+  id        String            @id @default(uuid())
+  name      String            @unique
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+  customers CustomerAllergy[]
+}
+
+model CustomerAllergy {
+  id         String   @id @default(uuid())
+  userId     String
+  allergenId String
+  severity   String?
+  notes      String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  allergen   Allergen @relation(fields: [allergenId], references: [id])
+  user       User     @relation(fields: [userId], references: [id])
+
+  @@unique([userId, allergenId])
+}
+
+model Meal {
+  id                     String                      @id @default(uuid())
+  name                   String                      @unique
+  description            String?
+  calories               Int?
+  protein                Int?
+  carbs                  Int?
+  fat                    Int?
+  isActive               Boolean                     @default(true)
+  createdAt              DateTime                    @default(now())
+  updatedAt              DateTime                    @updatedAt
+  feedbackSuggestions    FeedbackSuggestion[]
+  kitchenBatchItems      KitchenBatchItem[]
+  mealCategoryMaps       MealCategoryMap[]
+  mealCosting            MealCosting?
+  ingredients            MealIngredient[]
+  mealModifications      MealModification[]
+  orderItems             OrderItem[]
+  planMeals              PlanMeal[]
+  productionTasks        ProductionTask[]
+  subscriptionSelections SubscriptionMealSelection[]
+}
+
+model Ingredient {
+  id                         String                      @id @default(uuid())
+  name                       String                      @unique
+  isActive                   Boolean                     @default(true)
+  createdAt                  DateTime                    @default(now())
+  updatedAt                  DateTime                    @updatedAt
+  ingredientPriceHistories   IngredientPriceHistory[]
+  inventoryMovements         InventoryMovement[]
+  meals                      MealIngredient[]
+  stockAlertThreshold        StockAlertThreshold?
+  purchaseOrderItems         PurchaseOrderItem[]         @relation("IngredientPurchaseOrderItems")
+  inventoryBatches           InventoryBatch[]            @relation("IngredientInventoryBatches")
+  productionIngredientUsages ProductionIngredientUsage[] @relation("IngredientProductionUsages")
+  wastages                   Wastage[]                   @relation("IngredientWastages")
+}
+
+model MealIngredient {
+  id           String     @id @default(uuid())
+  mealId       String
+  ingredientId String
+  quantity     Float?
+  unit         String?
+  createdAt    DateTime   @default(now())
+  ingredient   Ingredient @relation(fields: [ingredientId], references: [id])
+  meal         Meal       @relation(fields: [mealId], references: [id])
+
+  @@unique([mealId, ingredientId])
+}
+
+model MealPlan {
+  id                String                  @id @default(uuid())
+  name              String                  @unique
+  description       String?
+  price             Decimal
+  durationDays      Int
+  isActive          Boolean                 @default(true)
+  createdAt         DateTime                @default(now())
+  updatedAt         DateTime                @updatedAt
+  orderItems        OrderItem[]
+  planMeals         PlanMeal[]
+  subscriptions     Subscription[]
+  oldPlanChangeLogs SubscriptionChangeLog[] @relation("OldPlan")
+  newPlanChangeLogs SubscriptionChangeLog[] @relation("NewPlan")
+}
+
+model PlanMeal {
+  id          String   @id @default(uuid())
+  planId      String
+  mealId      String
+  isAvailable Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  meal        Meal     @relation(fields: [mealId], references: [id])
+  plan        MealPlan @relation(fields: [planId], references: [id])
+
+  @@unique([planId, mealId])
+}
+
+model Subscription {
+  id                     String                      @id @default(uuid())
+  userId                 String
+  planId                 String
+  startDate              DateTime
+  endDate                DateTime?
+  status                 String                      @default("ACTIVE")
+  createdAt              DateTime                    @default(now())
+  updatedAt              DateTime                    @updatedAt
+  plan                   MealPlan                    @relation(fields: [planId], references: [id])
+  user                   User                        @relation(fields: [userId], references: [id])
+  selections             SubscriptionMealSelection[]
+  deliveryAttempts       DeliveryAttempt[]           @relation("DeliveryAttemptSubscription")
+  subscriptionPause      SubscriptionPause?
+  subscriptionPreference SubscriptionPreference?
+  subscriptionChangeLogs SubscriptionChangeLog[]
+}
+
+model SubscriptionMealSelection {
+  id                 String       @id @default(uuid())
+  subscriptionId     String
+  mealId             String
+  deliveryDate       DateTime
+  quantity           Int          @default(1)
+  specialRequirement String?
+  status             String       @default("PENDING")
+  createdAt          DateTime     @default(now())
+  meal               Meal         @relation(fields: [mealId], references: [id])
+  subscription       Subscription @relation(fields: [subscriptionId], references: [id])
+}
+
+model Order {
+  id                     String                  @id @default(uuid())
+  orderNumber            String                  @unique
+  userId                 String
+  status                 String                  @default("PENDING")
+  subtotal               Decimal
+  totalAmount            Decimal
+  createdAt              DateTime                @default(now())
+  updatedAt              DateTime                @updatedAt
+  couponUsages           CouponUsage[]
+  delivery               Delivery?
+  feedbackSuggestions    FeedbackSuggestion[]
+  invoice                Invoice?
+  user                   User                    @relation(fields: [userId], references: [id])
+  orderCancellation      OrderCancellation?
+  orderChannel           OrderChannel?
+  items                  OrderItem[]
+  payment                Payment?
+  orderAddOns            OrderAddOn[]            @relation("OrderAddOns")
+  packagingConsumptions  PackagingConsumption[]  @relation("OrderPackagingConsumptions")
+  customerServiceTickets CustomerServiceTicket[]
+}
+
+model OrderItem {
+  id         String   @id @default(uuid())
+  orderId    String
+  planId     String
+  quantity   Int
+  unitPrice  Decimal
+  totalPrice Decimal
+  createdAt  DateTime @default(now())
+  mealId     String?
+  meal       Meal?    @relation(fields: [mealId], references: [id])
+  order      Order    @relation(fields: [orderId], references: [id])
+  plan       MealPlan @relation(fields: [planId], references: [id])
+}
+
+model Payment {
+  id                String         @id @default(uuid())
+  userId            String
+  amount            Decimal
+  provider          String
+  providerPaymentId String         @unique
+  status            String         @default("PENDING")
+  paidAt            DateTime?
+  createdAt         DateTime       @default(now())
+  orderId           String         @unique
+  order             Order          @relation(fields: [orderId], references: [id])
+  user              User           @relation(fields: [userId], references: [id])
+  paymentDetail     PaymentDetail?
+  refunds           Refund[]
+}
+
+model Refund {
+  id               String    @id @default(uuid())
+  paymentId        String
+  amount           Decimal
+  providerRefundId String    @unique
+  status           String    @default("PENDING")
+  refundedAt       DateTime?
+  createdAt        DateTime  @default(now())
+  payment          Payment   @relation(fields: [paymentId], references: [id])
+}
+
+model KitchenBatch {
+  id              String             @id @default(uuid())
+  productionDate  DateTime
+  status          String             @default("PLANNED")
+  createdAt       DateTime           @default(now())
+  items           KitchenBatchItem[]
+  productionTasks ProductionTask[]
+}
+
+model KitchenBatchItem {
+  id                 String       @id @default(uuid())
+  batchId            String
+  mealId             String
+  quantity           Int
+  specialRequirement String?
+  createdAt          DateTime     @default(now())
+  batch              KitchenBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  meal               Meal         @relation(fields: [mealId], references: [id])
+}
+
+model DeliveryPartner {
+  id          String                  @id @default(uuid())
+  email       String                  @unique
+  phone       String?
+  status      String                  @default("ACTIVE")
+  createdAt   DateTime                @default(now())
+  assignments DeliveryAssignment[]
+  profile     DeliveryPartnerProfile?
+}
+
+model DeliveryPartnerProfile {
+  id                String          @id @default(uuid())
+  deliveryPartnerId String          @unique
+  firstName         String
+  lastName          String
+  vehicleType       String
+  vehicleNumber     String
+  createdAt         DateTime        @default(now())
+  deliveryPartner   DeliveryPartner @relation(fields: [deliveryPartnerId], references: [id])
+}
+
+model Delivery {
+  id                String                  @id @default(uuid())
+  orderId           String                  @unique
+  userId            String
+  addressId         String
+  deliverySlotId    String?
+  status            String                  @default("PENDING")
+  deliveryDate      DateTime?
+  notes             String?
+  createdAt         DateTime                @default(now())
+  address           Address                 @relation(fields: [addressId], references: [id])
+  slot              DeliverySlot?           @relation(fields: [deliverySlotId], references: [id])
+  order             Order                   @relation(fields: [orderId], references: [id])
+  user              User                    @relation(fields: [userId], references: [id])
+  assignments       DeliveryAssignment[]
+  deliveryChecklist DeliveryChecklist?
+  deliveryCost      DeliveryCost?
+  deliveryFailures  DeliveryFailure[]
+  deliveryProof     DeliveryProof?
+  deliveryRoute     DeliveryRoute?
+  statusHistory     DeliveryStatusHistory[]
+  deliveryAttempts  DeliveryAttempt[]
+}
+
+model DeliveryAssignment {
+  id                String          @id @default(uuid())
+  deliveryId        String
+  deliveryPartnerId String
+  assignedAt        DateTime        @default(now())
+  acceptedAt        DateTime?
+  completedAt       DateTime?
+  status            String          @default("PENDING")
+  createdAt         DateTime        @default(now())
+  delivery          Delivery        @relation(fields: [deliveryId], references: [id])
+  deliveryPartner   DeliveryPartner @relation(fields: [deliveryPartnerId], references: [id])
+}
+
+model DeliveryStatusHistory {
+  id         String   @id @default(uuid())
+  deliveryId String
+  status     String
+  notes      String?
+  changedAt  DateTime @default(now())
+  delivery   Delivery @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+}
+
+model DeliverySlot {
+  id         String     @id @default(uuid())
+  name       String
+  startTime  DateTime
+  endTime    DateTime
+  maxOrders  Int
+  createdAt  DateTime   @default(now())
+  deliveries Delivery[]
+}
+
+model AdminUser {
+  id        String         @id @default(uuid())
+  email     String         @unique
+  name      String?
+  role      String         @default("ADMIN")
+  status    String         @default("ACTIVE")
+  createdAt DateTime       @default(now())
+  sessions  AdminSession[]
+}
+
+model AdminSession {
+  id        String    @id @default(uuid())
+  adminId   String
+  tokenHash String    @unique
+  createdAt DateTime  @default(now())
+  expiresAt DateTime
+  admin     AdminUser @relation(fields: [adminId], references: [id])
+}
+
+model Notification {
+  id            String    @id @default(uuid())
+  recipientId   String
+  recipientType String
+  type          String
+  channel       String
+  status        String    @default("PENDING")
+  payload       Json?
+  sentAt        DateTime?
+  readAt        DateTime?
+  createdAt     DateTime  @default(now())
+}
+
+model NotificationTemplate {
+  id        String   @id @default(uuid())
+  type      String
+  channel   String
+  subject   String?
+  body      String
+  createdAt DateTime @default(now())
+}
+
+model Coupon {
+  id            String        @id @default(uuid())
+  code          String        @unique
+  discountType  String
+  discountValue Decimal
+  isActive      Boolean       @default(true)
+  startDate     DateTime?
+  endDate       DateTime?
+  createdAt     DateTime      @default(now())
+  usages        CouponUsage[]
+}
+
+model CouponUsage {
+  id       String   @id @default(uuid())
+  couponId String
+  userId   String
+  orderId  String?
+  usedAt   DateTime @default(now())
+  coupon   Coupon   @relation(fields: [couponId], references: [id])
+  order    Order?   @relation(fields: [orderId], references: [id])
+  user     User     @relation(fields: [userId], references: [id])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  actorId    String?
+  actorType  String?
+  action     String
+  entityId   String?
+  entityType String?
+  oldValue   Json?
+  newValue   Json?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+}
+
+model MealModification {
+  id          String   @id @default(uuid())
+  mealId      String
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+  meal        Meal     @relation(fields: [mealId], references: [id])
+}
+
+model CustomerPreference {
+  id              String          @id @default(uuid())
+  customerId      String          @unique
+  preferenceKey   String
+  preferenceValue String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  customer        CustomerProfile @relation(fields: [customerId], references: [id])
+}
+
+model MealCategory {
+  id          String            @id @default(uuid())
+  name        String            @unique
+  description String?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  meals       MealCategoryMap[]
+}
+
+model MealCategoryMap {
+  id         String       @id @default(uuid())
+  mealId     String
+  categoryId String
+  category   MealCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  meal       Meal         @relation(fields: [mealId], references: [id], onDelete: Cascade)
+
+  @@unique([mealId, categoryId])
+}
+
+model Supplier {
+  id                       String                   @id @default(uuid())
+  name                     String
+  contactInfo              Json?
+  createdAt                DateTime                 @default(now())
+  updatedAt                DateTime                 @updatedAt
+  ingredientPriceHistories IngredientPriceHistory[]
+  ingredientReceipts       IngredientReceipt[]
+  purchaseOrders           PurchaseOrder[]
+  inventoryBatches         InventoryBatch[]         @relation("SupplierInventoryBatches")
+}
+
+model IngredientPriceHistory {
+  id            String     @id @default(uuid())
+  ingredientId  String
+  price         Decimal    @db.Decimal(12, 2)
+  effectiveFrom DateTime
+  effectiveTo   DateTime?
+  supplierId    String?
+  ingredient    Ingredient @relation(fields: [ingredientId], references: [id])
+  supplier      Supplier?  @relation(fields: [supplierId], references: [id])
+
+  @@index([ingredientId])
+}
+
+model MealCosting {
+  id           String   @id @default(uuid())
+  mealId       String   @unique
+  cost         Decimal  @db.Decimal(12, 2)
+  calculatedAt DateTime @default(now())
+  meal         Meal     @relation(fields: [mealId], references: [id])
+}
+
+model SubscriptionPause {
+  id               String            @id @default(uuid())
+  subscriptionId   String            @unique
+  pausedFrom       DateTime
+  pausedTo         DateTime?
+  reason           String?
+  subscription     Subscription      @relation(fields: [subscriptionId], references: [id])
+  deliveryAttempts DeliveryAttempt[] @relation("SubscriptionPauseDeliveryAttempts")
+}
+
+model SubscriptionPreference {
+  id             String       @id @default(uuid())
+  subscriptionId String       @unique
+  preferences    Json?
+  subscription   Subscription @relation(fields: [subscriptionId], references: [id])
+}
+
+model OrderChannel {
+  id      String           @id @default(uuid())
+  orderId String           @unique
+  channel OrderChannelType
+  order   Order            @relation(fields: [orderId], references: [id])
+}
+
+model OrderCancellation {
+  id          String   @id @default(uuid())
+  orderId     String   @unique
+  cancelledAt DateTime @default(now())
+  reason      String?
+  order       Order    @relation(fields: [orderId], references: [id])
+}
+
+model PaymentDetail {
+  id        String  @id @default(uuid())
+  paymentId String  @unique
+  amount    Decimal @db.Decimal(12, 2)
+  method    String?
+  metadata  Json?
+  payment   Payment @relation(fields: [paymentId], references: [id])
+}
+
+model Invoice {
+  id          String   @id @default(uuid())
+  orderId     String   @unique
+  totalAmount Decimal  @db.Decimal(12, 2)
+  issuedAt    DateTime @default(now())
+  status      String   @default("PENDING")
+  order       Order    @relation(fields: [orderId], references: [id])
+}
+
+model ProductionTask {
+  id               String                      @id @default(uuid())
+  kitchenBatchId   String?
+  mealId           String?
+  status           ProductionTaskStatus        @default(PENDING)
+  startedAt        DateTime?
+  completedAt      DateTime?
+  kitchenBatch     KitchenBatch?               @relation(fields: [kitchenBatchId], references: [id])
+  meal             Meal?                       @relation(fields: [mealId], references: [id])
+  variances        ProductionVariance[]
+  ingredientUsages ProductionIngredientUsage[] @relation("ProductionTaskUsages")
+}
+
+model ProductionVariance {
+  id       String         @id @default(uuid())
+  taskId   String
+  metric   String
+  expected Decimal        @db.Decimal(12, 2)
+  actual   Decimal        @db.Decimal(12, 2)
+  task     ProductionTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+}
+
+model IngredientReceipt {
+  id                     String                  @id @default(uuid())
+  supplierId             String
+  receivedAt             DateTime                @default(now())
+  notes                  String?
+  supplier               Supplier                @relation(fields: [supplierId], references: [id])
+  ingredientReceiptItems IngredientReceiptItem[]
+}
+
+model InventoryMovement {
+  id           String                @id @default(uuid())
+  ingredientId String
+  type         InventoryMovementType
+  quantity     Decimal               @db.Decimal(12, 2)
+  recordedAt   DateTime              @default(now())
+  ingredient   Ingredient            @relation(fields: [ingredientId], references: [id])
+
+  @@index([ingredientId])
+}
+
+model PurchaseOrder {
+  id          String              @id @default(uuid())
+  supplierId  String
+  status      PurchaseOrderStatus @default(DRAFT)
+  totalAmount Decimal             @db.Decimal(12, 2)
+  createdAt   DateTime            @default(now())
+  supplier    Supplier            @relation(fields: [supplierId], references: [id])
+  items       PurchaseOrderItem[] @relation("PurchaseOrderItems")
+}
+
+model DeliveryRoute {
+  id         String   @id @default(uuid())
+  deliveryId String   @unique
+  geoJson    Json?
+  delivery   Delivery @relation(fields: [deliveryId], references: [id])
+}
+
+model DeliveryChecklist {
+  id          String    @id @default(uuid())
+  deliveryId  String    @unique
+  itemsJson   Json?
+  completedAt DateTime?
+  delivery    Delivery  @relation(fields: [deliveryId], references: [id])
+}
+
+model DeliveryProof {
+  id         String   @id @default(uuid())
+  deliveryId String   @unique
+  proofUrl   String?
+  capturedAt DateTime @default(now())
+  delivery   Delivery @relation(fields: [deliveryId], references: [id])
+}
+
+model DeliveryFailure {
+  id         String                  @id @default(uuid())
+  deliveryId String
+  category   DeliveryFailureCategory
+  reportedAt DateTime                @default(now())
+  reason     String?
+  delivery   Delivery                @relation(fields: [deliveryId], references: [id])
+}
+
+model DeliveryCost {
+  id           String   @id @default(uuid())
+  deliveryId   String   @unique
+  cost         Decimal  @db.Decimal(12, 2)
+  calculatedAt DateTime @default(now())
+  delivery     Delivery @relation(fields: [deliveryId], references: [id])
+}
+
+model LoyaltyAccount {
+  id                  String               @id @default(uuid())
+  userId              String               @unique
+  tier                LoyaltyTier          @default(BRONZE)
+  points              Decimal              @default(0) @db.Decimal(12, 2)
+  expiresAt           DateTime?
+  user                User                 @relation(fields: [userId], references: [id])
+  loyaltyTransactions LoyaltyTransaction[]
+}
+
+model AlertRule {
+  id            String        @id @default(uuid())
+  recipientId   String
+  recipientType String
+  type          AlertRuleType
+  condition     Json?
+  message       String?
+  isActive      Boolean       @default(true)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  stockAlertThresholds StockAlertThreshold[] @relation("AlertRuleStockAlertThreshold")
+
+  @@index([recipientType, recipientId])
+}
+
+model Role {
+  id              String           @id @default(uuid())
+  name            RoleName         @unique
+  description     String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  rolePermissions RolePermission[]
+  userRoles       UserRole[]
+}
+
+model Permission {
+  id              String           @id @default(uuid())
+  action          PermissionAction
+  resource        String?
+  description     String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  rolePermissions RolePermission[]
+}
+
+model UserRole {
+  id         String   @id @default(uuid())
+  userId     String
+  roleId     String
+  assignedAt DateTime @default(now())
+  role       Role     @relation(fields: [roleId], references: [id])
+  user       User     @relation(fields: [userId], references: [id])
+
+  @@unique([userId, roleId])
+}
+
+model RolePermission {
+  id           String     @id @default(uuid())
+  roleId       String
+  permissionId String
+  grantedAt    DateTime   @default(now())
+  role         Role       @relation(fields: [roleId], references: [id])
+  permission   Permission @relation(fields: [permissionId], references: [id])
+
+  @@unique([roleId, permissionId])
+}
+
+// --- New Models ---
+model PurchaseOrderItem {
+  id                     String                  @id @default(uuid())
+  purchaseOrderId        String
+  ingredientId           String
+  quantity               Decimal                 @db.Decimal(12, 2)
+  unitPrice              Decimal                 @db.Decimal(12, 2)
+  totalPrice             Decimal                 @db.Decimal(12, 2)
+  createdAt              DateTime                @default(now())
+  updatedAt              DateTime                @updatedAt
+  purchaseOrder          PurchaseOrder           @relation("PurchaseOrderItems", fields: [purchaseOrderId], references: [id])
+  ingredient             Ingredient              @relation("IngredientPurchaseOrderItems", fields: [ingredientId], references: [id])
+  ingredientReceiptItems IngredientReceiptItem[]
+}
+
+model InventoryBatch {
+  id           String     @id @default(uuid())
+  ingredientId String
+  batchNumber  String?
+  quantity     Decimal    @db.Decimal(12, 2)
+  receivedAt   DateTime   @default(now())
+  expiryDate   DateTime?
+  supplierId   String?
+  ingredient   Ingredient @relation("IngredientInventoryBatches", fields: [ingredientId], references: [id])
+  supplier     Supplier?  @relation("SupplierInventoryBatches", fields: [supplierId], references: [id])
+}
+
+model ProductionIngredientUsage {
+  id               String         @id @default(uuid())
+  productionTaskId String
+  ingredientId     String
+  quantity         Decimal        @db.Decimal(12, 2)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  productionTask   ProductionTask @relation("ProductionTaskUsages", fields: [productionTaskId], references: [id])
+  ingredient       Ingredient     @relation("IngredientProductionUsages", fields: [ingredientId], references: [id])
+}
+
+model Wastage {
+  id           String      @id @default(uuid())
+  ingredientId String
+  quantity     Decimal     @db.Decimal(12, 2)
+  type         WastageType
+  reason       String?
+  recordedAt   DateTime    @default(now())
+  ingredient   Ingredient  @relation("IngredientWastages", fields: [ingredientId], references: [id])
+}
+
+model AddOn {
+  id          String       @id @default(uuid())
+  name        String
+  description String?
+  price       Decimal      @db.Decimal(12, 2)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  orderAddOns OrderAddOn[]
+}
+
+model OrderAddOn {
+  id         String   @id @default(uuid())
+  orderId    String
+  addOnId    String
+  quantity   Int
+  totalPrice Decimal  @db.Decimal(12, 2)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  order      Order    @relation("OrderAddOns", fields: [orderId], references: [id])
+  addOn      AddOn    @relation(fields: [addOnId], references: [id])
+}
+
+model PackagingItem {
+  id                 String                 @id @default(uuid())
+  name               String
+  description        String?
+  cost               Decimal                @db.Decimal(12, 2)
+  createdAt          DateTime               @default(now())
+  updatedAt          DateTime               @updatedAt
+  inventory          PackagingInventory[]
+  consumption        PackagingConsumption[]
+  packagingMovements PackagingMovement[]
+}
+
+model PackagingInventory {
+  id              String        @id @default(uuid())
+  packagingItemId String
+  quantity        Decimal       @db.Decimal(12, 2)
+  location        String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  packagingItem   PackagingItem @relation(fields: [packagingItemId], references: [id])
+}
+
+model PackagingConsumption {
+  id              String        @id @default(uuid())
+  packagingItemId String
+  orderId         String
+  quantity        Decimal       @db.Decimal(12, 2)
+  consumedAt      DateTime      @default(now())
+  packagingItem   PackagingItem @relation(fields: [packagingItemId], references: [id])
+  order           Order         @relation("OrderPackagingConsumptions", fields: [orderId], references: [id])
+}
+
+model Expense {
+  id          String          @id @default(uuid())
+  amount      Decimal         @db.Decimal(12, 2)
+  category    ExpenseCategory
+  description String?
+  incurredAt  DateTime        @default(now())
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+}
+
+model Tax {
+  id           String   @id @default(uuid())
+  rate         Decimal  @db.Decimal(5, 2)
+  type         TaxType
+  amount       Decimal  @db.Decimal(12, 2)
+  applicableTo String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model MarketingConsent {
+  id          String    @id @default(uuid())
+  userId      String    @unique
+  consented   Boolean
+  consentDate DateTime?
+  source      String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  user        User      @relation(fields: [userId], references: [id])
+}
+
+// Add back relation on User
+
+model Referral {
+  id             String         @id @default(uuid())
+  referrerUserId String
+  referredUserId String
+  status         ReferralStatus
+  rewardAmount   Decimal?       @db.Decimal(12, 2)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  referrerUser   User           @relation("Referrer", fields: [referrerUserId], references: [id])
+  referredUser   User           @relation("Referred", fields: [referredUserId], references: [id])
+}
+
+// Add back relations on User
+
+model DeliveryAttempt {
+  id                  String                @id @default(uuid())
+  deliveryId          String
+  attemptNumber       Int
+  status              DeliveryAttemptStatus
+  attemptedAt         DateTime              @default(now())
+  notes               String?
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+  delivery            Delivery              @relation(fields: [deliveryId], references: [id])
+  subscriptionId      String?
+  subscription        Subscription?         @relation("DeliveryAttemptSubscription", fields: [subscriptionId], references: [id])
+  subscriptionPauseId String?
+  subscriptionPause   SubscriptionPause?    @relation("SubscriptionPauseDeliveryAttempts", fields: [subscriptionPauseId], references: [id])
+}
+
+// Update StockAlertThreshold to include relation
+model StockAlertThreshold {
+  id           String     @id @default(uuid())
+  ingredientId String     @unique
+  threshold    Decimal    @db.Decimal(12, 2)
+  alertRuleId  String?
+  ingredient   Ingredient @relation(fields: [ingredientId], references: [id])
+  alertRule    AlertRule? @relation("AlertRuleStockAlertThreshold", fields: [alertRuleId], references: [id])
+}
+
+enum InventoryMovementType {
+  INBOUND
+  OUTBOUND
+  ADJUSTMENT
+}
+
+enum ProductionTaskStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum OrderChannelType {
+  ONLINE
+  MOBILE_APP
+  CALL_CENTER
+  THIRD_PARTY
+}
+
+enum AlertRuleType {
+  THRESHOLD_EXCEEDED
+  TIME_BASED
+  EVENT_BASED
+}
+
+enum PurchaseOrderStatus {
+  DRAFT
+  SENT
+  RECEIVED
+  CLOSED
+  CANCELLED
+}
+
+enum LoyaltyTier {
+  BRONZE
+  SILVER
+  GOLD
+  PLATINUM
+}
+
+enum DeliveryFailureCategory {
+  ADDRESS_INCORRECT
+  CUSTOMER_NOT_HOME
+  VEHICLE_ISSUE
+  OTHER
+}
+
+enum RoleName {
+  ADMIN
+  MANAGER
+  STAFF
+  CUSTOMER_SUPPORT
+}
+
+enum PermissionAction {
+  CREATE
+  READ
+  UPDATE
+  DELETE
+  MANAGE
+}
+
+// Added missing enums for new models
+enum WastageType {
+  UNKNOWN
+}
+
+enum ExpenseCategory {
+  OTHER
+}
+
+enum TaxType {
+  STANDARD
+}
+
+enum ReferralStatus {
+  PENDING
+  COMPLETED
+  REJECTED
+}
+
+enum DeliveryAttemptStatus {
+  SUCCESS
+  FAILURE
+}
+
+// ---------- Added missing enums ----------
+
+enum PackagingMovementType {
+  IN
+  OUT
+  WASTAGE
+  ADJUSTMENT
+}
+
+enum TicketType {
+  COMPLAINT
+  SUPPORT
+  REPLACEMENT
+  REFUND
+  CREDIT
+}
+
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+enum ChangeType {
+  RENEWAL
+  UPGRADE
+  DOWNGRADE
+  CANCELLATION
+}
+
+enum LoyaltyTransactionType {
+  EARN
+  REDEEM
+  ADJUST
+}
+
+// ---------- Added missing models ----------
+
+model IngredientReceiptItem {
+  id                  String            @id @default(uuid())
+  receiptId           String
+  purchaseOrderItemId String
+  receivedQuantity    Decimal           @db.Decimal(12, 2)
+  receivedPrice       Decimal?          @db.Decimal(12, 2)
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+  receipt             IngredientReceipt @relation(fields: [receiptId], references: [id])
+  purchaseOrderItem   PurchaseOrderItem @relation(fields: [purchaseOrderItemId], references: [id])
+}
+
+model PackagingMovement {
+  id              String                @id @default(uuid())
+  packagingItemId String
+  type            PackagingMovementType
+  quantity        Decimal               @db.Decimal(12, 2)
+  referenceId     String?
+  createdAt       DateTime              @default(now())
+  packagingItem   PackagingItem         @relation(fields: [packagingItemId], references: [id])
+}
+
+model CustomerServiceTicket {
+  id                    String                @id @default(uuid())
+  userId                String
+  orderId               String?
+  type                  TicketType
+  status                TicketStatus
+  priority              String?
+  subject               String?
+  description           String?
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
+  resolvedAt            DateTime?
+  user                  User                  @relation(fields: [userId], references: [id])
+  order                 Order?                @relation(fields: [orderId], references: [id])
+  ticketStatusHistories TicketStatusHistory[]
+}
+
+model TicketStatusHistory {
+  id        String                @id @default(uuid())
+  ticketId  String
+  status    TicketStatus
+  changedAt DateTime              @default(now())
+  ticket    CustomerServiceTicket @relation(fields: [ticketId], references: [id])
+}
+
+model SubscriptionChangeLog {
+  id             String       @id @default(uuid())
+  subscriptionId String
+  oldPlanId      String?
+  newPlanId      String?
+  changeType     ChangeType
+  effectiveDate  DateTime     @default(now())
+  reason         String?
+  subscription   Subscription @relation(fields: [subscriptionId], references: [id])
+  oldPlan        MealPlan?    @relation("OldPlan", fields: [oldPlanId], references: [id])
+  newPlan        MealPlan?    @relation("NewPlan", fields: [newPlanId], references: [id])
+}
+
+model LoyaltyTransaction {
+  id               String                 @id @default(uuid())
+  loyaltyAccountId String
+  change           Decimal                @db.Decimal(12, 2)
+  type             LoyaltyTransactionType
+  description      String?
+  createdAt        DateTime               @default(now())
+  loyaltyAccount   LoyaltyAccount         @relation(fields: [loyaltyAccountId], references: [id])
+}
