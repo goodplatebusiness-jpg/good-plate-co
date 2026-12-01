@@ -3,14 +3,17 @@
 > Personalised nutrition and everyday wellness service offering science-informed nutrition assessments, tailored calorie and protein guidance, and mindful everyday eating.
 
 ## About Good Plate Co.
-GOOD PLATE CO. helps individuals understand their daily nutrition baseline before transforming their routine. Using the Mifflin-St Jeor equation and lifestyle activity factors, the assessment estimates BMI, Basal Metabolic Rate (BMR), Total Daily Energy Expenditure (TDEE), daily calorie targets, and protein targets.
+GOOD PLATE CO. serves individuals in Thane and Mulund, helping them understand their daily nutrition baseline before transforming their routine. Using the Mifflin-St Jeor equation and lifestyle activity factors, the assessment estimates BMI, Basal Metabolic Rate (BMR), Total Daily Energy Expenditure (TDEE), daily calorie targets, and protein targets.
+
+## Service Areas
+- Thane
+- Mulund
 
 ## Public Pages
-- `/` — Overview of the GOOD PLATE CO. nutrition philosophy, 80/20 mindful eating approach, and 3-step assessment journey.
-- `/assessment` — 3-step assessment covering personal baseline, everyday routine, and dietary preferences (Vegetarian and Non-Vegetarian options).
+- `/` — Overview of the GOOD PLATE CO. nutrition philosophy, 80/20 mindful eating approach, and 3-step personalised nutrition assessment journey.
 
 ## Private Pages (Not for Indexing)
-- `/nutrition-profile` and `/confirmation` contain private individual assessment results and must not be indexed.
+- `/assessment`, `/interest`, `/nutrition-profile`, and `/confirmation` are private customer workflow pages and must not be indexed.
 
 ## Contact
 - Email: goodplate.business@gmail.com

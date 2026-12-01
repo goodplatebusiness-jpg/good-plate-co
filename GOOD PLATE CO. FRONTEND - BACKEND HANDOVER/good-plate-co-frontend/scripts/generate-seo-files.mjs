@@ -20,37 +20,40 @@ function resolveSiteOrigin() {
 
 const origin = resolveSiteOrigin();
 
-const robotsLines = [
-  'User-agent: *',
-  'Allow: /',
-  'Allow: /assessment',
+const privateDisallows = [
+  'Disallow: /assessment',
+  'Disallow: /interest',
   'Disallow: /nutrition-profile',
   'Disallow: /confirmation',
   'Disallow: /profile',
   'Disallow: /analysis',
   'Disallow: /thank-you',
   'Disallow: /api/',
+];
+
+const robotsLines = [
+  'User-agent: *',
+  'Allow: /',
+  ...privateDisallows,
   '',
   'User-agent: Googlebot',
   'Allow: /',
-  'Allow: /assessment',
-  'Disallow: /nutrition-profile',
-  'Disallow: /confirmation',
-  'Disallow: /api/',
+  ...privateDisallows,
   '',
   'User-agent: Bingbot',
   'Allow: /',
-  'Allow: /assessment',
-  'Disallow: /nutrition-profile',
-  'Disallow: /confirmation',
-  'Disallow: /api/',
+  ...privateDisallows,
   '',
   'User-agent: OAI-SearchBot',
   'Allow: /',
-  'Allow: /assessment',
-  'Disallow: /nutrition-profile',
-  'Disallow: /confirmation',
-  'Disallow: /api/',
+  ...privateDisallows,
+  '',
+  'User-agent: PerplexityBot',
+  'Allow: /',
+  ...privateDisallows,
+  '',
+  'User-agent: GPTBot',
+  'Disallow: /',
 ];
 
 if (origin) {
@@ -66,11 +69,6 @@ if (origin) {
     <loc>${origin}/</loc>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
-  </url>
-  <url>
-    <loc>${origin}/assessment</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
   </url>
 </urlset>
 `;

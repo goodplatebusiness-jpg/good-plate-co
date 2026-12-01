@@ -181,7 +181,7 @@ export default function LandingPage() {
                   What is GOOD PLATE CO.?
                 </h2>
                 <p className="text-base sm:text-lg text-zinc-600 leading-relaxed font-normal">
-                  Nutrition is not one-size-fits-all. Every person has different body measurements, wellness intentions, daily movement patterns, and cultural tastes. GOOD PLATE CO. replaces generic diet rules with personalized nutritional clarity.
+                  Nutrition is not one-size-fits-all. Every person has different body measurements, wellness intentions, daily movement patterns, and cultural tastes. GOOD PLATE CO. replaces generic diet rules with personalized nutritional clarity. Serving individuals across Thane and Mulund, we begin with a personalised nutrition assessment covering BMI, BMR, TDEE, and daily calorie and protein guidance.
                 </p>
               </div>
 
