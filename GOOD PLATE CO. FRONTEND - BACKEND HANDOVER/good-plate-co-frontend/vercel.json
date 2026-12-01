@@ -3,7 +3,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://REPLACE_WITH_BACKEND_VERCEL_URL/api/:path*"
+      "destination": "https://good-plate-co-backend.vercel.app/api/:path*"
     },
     {
       "source": "/((?!api/|assets/|images/|textures/|robots\\.txt|sitemap\\.xml|llms\\.txt|logo\\.png).*)",
