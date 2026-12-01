@@ -70,7 +70,7 @@ const ROUTE_META = {
     title: 'Personal Nutrition Assessment | GOOD PLATE CO.',
     description:
       'Complete a 3-step personal nutrition assessment to receive your BMI, BMR, TDEE, calorie target, and daily protein guidance.',
-    robots: 'index, follow',
+    robots: 'noindex, nofollow',
     canonicalPath: '/assessment',
   },
   '/nutrition-profile': {
@@ -97,6 +97,16 @@ function upsertMetaTag(name, content) {
   el.setAttribute('content', content);
 }
 
+function upsertPropertyMetaTag(property, content) {
+  let el = document.querySelector(`meta[property="${property}"]`);
+  if (!el) {
+    el = document.createElement('meta');
+    el.setAttribute('property', property);
+    document.head.appendChild(el);
+  }
+  el.setAttribute('content', content);
+}
+
 // Standard layout wrapper with GOOD PLATE Navbar, Footer, and Smooth Page Transitions
 function PublicLayout({ children }) {
   const location = useLocation();
@@ -106,13 +116,19 @@ function PublicLayout({ children }) {
     document.title = meta.title;
     upsertMetaTag('description', meta.description);
     upsertMetaTag('robots', meta.robots);
+    upsertPropertyMetaTag('og:title', meta.title);
+    upsertPropertyMetaTag('og:description', meta.description);
+    upsertMetaTag('twitter:title', meta.title);
+    upsertMetaTag('twitter:description', meta.description);
 
     const canonicalEl = document.querySelector('link[rel="canonical"]');
     if (canonicalEl && typeof window !== 'undefined') {
       const origin = window.location.origin.startsWith('http')
         ? window.location.origin
         : '';
-      canonicalEl.setAttribute('href', `${origin}${meta.canonicalPath}`);
+      const canonicalHref = `${origin}${meta.canonicalPath}`;
+      canonicalEl.setAttribute('href', canonicalHref);
+      upsertPropertyMetaTag('og:url', canonicalHref);
     }
   }, [location.pathname]);
 

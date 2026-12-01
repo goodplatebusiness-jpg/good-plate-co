@@ -22,7 +22,7 @@
       ]
     },
     {
-      "source": "/(nutrition-profile|confirmation|profile|analysis|thank-you)",
+      "source": "/(assessment|interest|nutrition-profile|confirmation|profile|analysis|thank-you)",
       "headers": [
         { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
       ]
