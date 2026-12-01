@@ -1,0 +1,30 @@
+User-agent: *
+Allow: /
+Allow: /assessment
+Disallow: /nutrition-profile
+Disallow: /confirmation
+Disallow: /profile
+Disallow: /analysis
+Disallow: /thank-you
+Disallow: /api/
+
+User-agent: Googlebot
+Allow: /
+Allow: /assessment
+Disallow: /nutrition-profile
+Disallow: /confirmation
+Disallow: /api/
+
+User-agent: Bingbot
+Allow: /
+Allow: /assessment
+Disallow: /nutrition-profile
+Disallow: /confirmation
+Disallow: /api/
+
+User-agent: OAI-SearchBot
+Allow: /
+Allow: /assessment
+Disallow: /nutrition-profile
+Disallow: /confirmation
+Disallow: /api/

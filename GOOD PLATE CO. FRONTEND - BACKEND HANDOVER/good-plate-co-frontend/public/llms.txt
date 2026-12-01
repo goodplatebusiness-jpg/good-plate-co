@@ -1,0 +1,17 @@
+# GOOD PLATE CO.
+
+> Personalised nutrition and everyday wellness service offering science-informed nutrition assessments, tailored calorie and protein guidance, and mindful everyday eating.
+
+## About Good Plate Co.
+GOOD PLATE CO. helps individuals understand their daily nutrition baseline before transforming their routine. Using the Mifflin-St Jeor equation and lifestyle activity factors, the assessment estimates BMI, Basal Metabolic Rate (BMR), Total Daily Energy Expenditure (TDEE), daily calorie targets, and protein targets.
+
+## Public Pages
+- `/` — Overview of the GOOD PLATE CO. nutrition philosophy, 80/20 mindful eating approach, and 3-step assessment journey.
+- `/assessment` — 3-step assessment covering personal baseline, everyday routine, and dietary preferences (Vegetarian and Non-Vegetarian options).
+
+## Private Pages (Not for Indexing)
+- `/nutrition-profile` and `/confirmation` contain private individual assessment results and must not be indexed.
+
+## Contact
+- Email: goodplate.business@gmail.com
+- Phone: +91 8169228605

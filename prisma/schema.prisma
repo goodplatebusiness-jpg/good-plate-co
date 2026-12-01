@@ -9,10 +9,15 @@ datasource db {
 
 model User {
   id                     String                  @id @default(uuid())
-  email                  String                  @unique
+  email                  String                  @unique @db.Citext
   phone                  String?                 @unique
-  passwordHash           String
-  status                 String                  @default("ACTIVE")
+  passwordHash           String?
+  status                 UserStatus              @default(ACTIVE)
+  mustChangePassword     Boolean                 @default(false)
+  passwordChangedAt      DateTime?
+  lastLoginAt            DateTime?
+  failedLoginAttempts    Int                     @default(0)
+  lockedUntil            DateTime?
   emailVerifiedAt        DateTime?
   phoneVerifiedAt        DateTime?
   createdAt              DateTime                @default(now())
@@ -21,17 +26,27 @@ model User {
   couponUsages           CouponUsage[]
   allergies              CustomerAllergy[]
   profile                CustomerProfile?
+  staffProfile           StaffProfile?
+  deliveryPartner        DeliveryPartner?
   deliveries             Delivery[]
   feedbackSuggestions    FeedbackSuggestion[]
   loyaltyAccount         LoyaltyAccount?
   orders                 Order[]
   payments               Payment[]
   subscriptions          Subscription[]
-  userRoles              UserRole[]
+  userRoles              UserRole[]              @relation("UserRoles")
+  rolesAssigned          UserRole[]              @relation("UserRoleAssignedBy")
+  sessions               UserSession[]
+  accountTokens          AccountToken[]          @relation("AccountTokenOwner")
+  createdAccountTokens   AccountToken[]          @relation("AccountTokenCreatedBy")
   marketingConsents      MarketingConsent[]
   referralsSent          Referral[]              @relation("Referrer")
   referralsReceived      Referral[]              @relation("Referred")
   customerServiceTickets CustomerServiceTicket[]
+  customerRequirements   CustomerRequirement[]
+  whatsappConversations  WhatsAppConversation[]
+
+  @@index([status])
 }
 
 model FeedbackSuggestion {
@@ -94,11 +109,12 @@ model Address {
 }
 
 model Allergen {
-  id        String            @id @default(uuid())
-  name      String            @unique
-  createdAt DateTime          @default(now())
-  updatedAt DateTime          @updatedAt
-  customers CustomerAllergy[]
+  id                   String                       @id @default(uuid())
+  name                 String                       @unique
+  createdAt            DateTime                     @default(now())
+  updatedAt            DateTime                     @updatedAt
+  customers            CustomerAllergy[]
+  requirementAllergies CustomerRequirementAllergy[]
 }
 
 model CustomerAllergy {
@@ -119,6 +135,7 @@ model Meal {
   id                     String                      @id @default(uuid())
   name                   String                      @unique
   description            String?
+  category               MealCategoryType            @default(VEGETARIAN)
   calories               Int?
   protein                Int?
   carbs                  Int?
@@ -136,6 +153,8 @@ model Meal {
   planMeals              PlanMeal[]
   productionTasks        ProductionTask[]
   subscriptionSelections SubscriptionMealSelection[]
+
+  @@index([category, isActive])
 }
 
 model Ingredient {
@@ -171,6 +190,7 @@ model MealPlan {
   id                String                  @id @default(uuid())
   name              String                  @unique
   description       String?
+  category          MealCategoryType        @default(VEGETARIAN)
   price             Decimal
   durationDays      Int
   isActive          Boolean                 @default(true)
@@ -181,6 +201,8 @@ model MealPlan {
   subscriptions     Subscription[]
   oldPlanChangeLogs SubscriptionChangeLog[] @relation("OldPlan")
   newPlanChangeLogs SubscriptionChangeLog[] @relation("NewPlan")
+
+  @@index([category, isActive])
 }
 
 model PlanMeal {
@@ -312,12 +334,15 @@ model KitchenBatchItem {
 
 model DeliveryPartner {
   id          String                  @id @default(uuid())
-  email       String                  @unique
-  phone       String?
-  status      String                  @default("ACTIVE")
+  userId      String                  @unique
+  status      DeliveryPartnerStatus   @default(ACTIVE)
   createdAt   DateTime                @default(now())
+  updatedAt   DateTime                @updatedAt
+  user        User                    @relation(fields: [userId], references: [id], onDelete: Restrict)
   assignments DeliveryAssignment[]
   profile     DeliveryPartnerProfile?
+
+  @@index([status])
 }
 
 model DeliveryPartnerProfile {
@@ -387,23 +412,52 @@ model DeliverySlot {
   deliveries Delivery[]
 }
 
-model AdminUser {
-  id        String         @id @default(uuid())
-  email     String         @unique
-  name      String?
-  role      String         @default("ADMIN")
-  status    String         @default("ACTIVE")
-  createdAt DateTime       @default(now())
-  sessions  AdminSession[]
+model UserSession {
+  id                String    @id @default(uuid())
+  userId            String
+  tokenHash         String    @unique
+  createdAt         DateTime  @default(now())
+  expiresAt         DateTime
+  absoluteExpiresAt DateTime
+  lastUsedAt        DateTime  @default(now())
+  revokedAt         DateTime?
+  ipAddress         String?
+  userAgent         String?
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
 }
 
-model AdminSession {
-  id        String    @id @default(uuid())
-  adminId   String
-  tokenHash String    @unique
-  createdAt DateTime  @default(now())
-  expiresAt DateTime
-  admin     AdminUser @relation(fields: [adminId], references: [id])
+model AccountToken {
+  id          String           @id @default(uuid())
+  userId      String
+  tokenHash   String           @unique
+  type        AccountTokenType
+  expiresAt   DateTime
+  usedAt      DateTime?
+  createdById String?
+  createdAt   DateTime         @default(now())
+  user        User             @relation("AccountTokenOwner", fields: [userId], references: [id], onDelete: Cascade)
+  createdBy   User?            @relation("AccountTokenCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([userId, type])
+  @@index([expiresAt])
+  @@index([createdById])
+}
+
+model StaffProfile {
+  id           String   @id @default(uuid())
+  userId       String   @unique
+  firstName    String
+  lastName     String
+  employeeCode String?  @unique
+  department   String?
+  shift        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model Notification {
@@ -716,22 +770,29 @@ model Role {
 model Permission {
   id              String           @id @default(uuid())
   action          PermissionAction
-  resource        String?
+  resource        String
   description     String?
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
   rolePermissions RolePermission[]
+
+  @@unique([action, resource])
+  @@index([resource])
 }
 
 model UserRole {
-  id         String   @id @default(uuid())
-  userId     String
-  roleId     String
-  assignedAt DateTime @default(now())
-  role       Role     @relation(fields: [roleId], references: [id])
-  user       User     @relation(fields: [userId], references: [id])
+  id           String   @id @default(uuid())
+  userId       String
+  roleId       String
+  assignedById String?
+  assignedAt   DateTime @default(now())
+  role         Role     @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  user         User     @relation("UserRoles", fields: [userId], references: [id], onDelete: Cascade)
+  assignedBy   User?    @relation("UserRoleAssignedBy", fields: [assignedById], references: [id], onDelete: SetNull)
 
   @@unique([userId, roleId])
+  @@index([roleId])
+  @@index([assignedById])
 }
 
 model RolePermission {
@@ -739,10 +800,11 @@ model RolePermission {
   roleId       String
   permissionId String
   grantedAt    DateTime   @default(now())
-  role         Role       @relation(fields: [roleId], references: [id])
-  permission   Permission @relation(fields: [permissionId], references: [id])
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
 
   @@unique([roleId, permissionId])
+  @@index([permissionId])
 }
 
 // --- New Models ---
@@ -969,10 +1031,31 @@ enum DeliveryFailureCategory {
 }
 
 enum RoleName {
+  CUSTOMER
   ADMIN
+  KITCHEN
+  DELIVERY
   MANAGER
-  STAFF
   CUSTOMER_SUPPORT
+}
+
+enum UserStatus {
+  ACTIVE
+  PENDING_ACTIVATION
+  SUSPENDED
+  INACTIVE
+}
+
+enum AccountTokenType {
+  ACCOUNT_SETUP
+  PASSWORD_RESET
+  EMAIL_VERIFICATION
+}
+
+enum DeliveryPartnerStatus {
+  ACTIVE
+  ON_LEAVE
+  INACTIVE
 }
 
 enum PermissionAction {
@@ -1114,4 +1197,438 @@ model LoyaltyTransaction {
   description      String?
   createdAt        DateTime               @default(now())
   loyaltyAccount   LoyaltyAccount         @relation(fields: [loyaltyAccountId], references: [id])
+}
+
+// ---------- Customer Requirement & Meal Category Support ----------
+
+enum MealCategoryType {
+  VEGETARIAN
+  NON_VEGETARIAN
+}
+
+enum Gender {
+  MALE
+  FEMALE
+}
+
+enum FitnessGoal {
+  FAT_LOSS
+  MUSCLE_GAIN
+  MAINTENANCE
+  ENDURANCE
+  GENERAL_WELLNESS
+}
+
+enum ActivityLevel {
+  SEDENTARY
+  LIGHTLY_ACTIVE
+  MODERATELY_ACTIVE
+  VERY_ACTIVE
+  EXTRA_ACTIVE
+}
+
+enum WorkoutFrequency {
+  NONE
+  OCCASIONAL
+  DAYS_1_2
+  DAYS_3_4
+  DAYS_5_6
+  DAILY
+}
+
+enum WorkoutType {
+  NONE
+  STRENGTH_TRAINING
+  CARDIO
+  YOGA_PILATES
+  MIXED
+  SPORTS
+  WALKING
+  HIIT
+  OTHER
+}
+
+enum DietaryPreference {
+  VEGETARIAN
+  EGGETARIAN
+  NON_VEGETARIAN
+  VEGAN
+  JAIN
+  NO_PREFERENCE
+}
+
+enum InterestStatus {
+  PENDING
+  INTERESTED
+  NOT_INTERESTED
+}
+
+enum NutritionCalculationStatus {
+  CALCULATED
+  UNAVAILABLE_UNDER_18
+}
+
+model CustomerRequirement {
+  id                         String                       @id @default(uuid())
+  userId                     String?
+  claimTokenHash             String?                      @unique
+  fullName                   String
+  email                      String?                      @db.Citext
+  phone                      String
+  phoneNormalized            String?
+  age                        Int?
+  dateOfBirth                DateTime?                    @db.Date
+  gender                     Gender?
+  genderIdentity             String?
+  heightCm                   Decimal                      @db.Decimal(5, 2)
+  currentWeightKg            Decimal                      @db.Decimal(5, 2)
+  deliveryArea               String?
+  city                       String?
+  fitnessGoal                FitnessGoal
+  activityLevel              ActivityLevel
+  activityTimeRange          String?
+  workoutFrequency           WorkoutFrequency?
+  workoutType                WorkoutType?
+  dietaryPreference          DietaryPreference?
+  hasAllergies               Boolean?
+  allergiesDetail            String?
+  hasMedicalConditions       Boolean?
+  medicalConditionsDetail    String?
+  prescribedDiet             Boolean?
+  pregnantOrBreastfeeding    String?
+  additionalNotes            String?
+  nutritionCalculationStatus NutritionCalculationStatus   @default(CALCULATED)
+  estimatedBmi               Decimal?                     @db.Decimal(4, 1)
+  bmiCategory                String?
+  bmrCalculationMethod       String?
+  estimatedBmr               Int?
+  estimatedTdee              Int?
+  estimatedDailyCalories     Int?
+  estimatedProteinGrams      Int?
+  estimatedCarbsGrams        Int?
+  estimatedFatGrams          Int?
+  macroFormulaVersion        String?
+  interestStatus             InterestStatus               @default(PENDING)
+  interestedAt           DateTime?
+  consentAcceptedAt      DateTime?
+  linkedAt               DateTime?
+  createdAt              DateTime                     @default(now())
+  updatedAt              DateTime                     @updatedAt
+  user                   User?                        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  allergies              CustomerRequirementAllergy[]
+  nutritionGoals         CustomerRequirementNutritionGoal[]
+  physicalActivities     CustomerRequirementPhysicalActivity[]
+  specialMealPreferences CustomerRequirementMealPreference[]
+  whatsappConsent        WhatsAppConsent?
+  whatsappConsentEvents  WhatsAppConsentEvent[]
+  whatsappConversations  WhatsAppConversation[]
+  whatsappMessages       WhatsAppMessage[]
+
+  @@index([userId])
+  @@index([email])
+  @@index([phoneNormalized])
+  @@index([interestStatus, createdAt])
+  @@index([createdAt])
+}
+
+model CustomerRequirementAllergy {
+  id                    String              @id @default(uuid())
+  customerRequirementId String
+  allergenId            String?
+  allergenName          String
+  severity              String?
+  notes                 String?
+  createdAt             DateTime            @default(now())
+  customerRequirement   CustomerRequirement @relation(fields: [customerRequirementId], references: [id], onDelete: Cascade)
+  allergen              Allergen?           @relation(fields: [allergenId], references: [id], onDelete: SetNull)
+
+  @@unique([customerRequirementId, allergenName])
+  @@index([customerRequirementId])
+  @@index([allergenId])
+}
+
+model CustomerRequirementNutritionGoal {
+  id                    String              @id @default(uuid())
+  customerRequirementId String
+  goalName              String
+  createdAt             DateTime            @default(now())
+  customerRequirement   CustomerRequirement @relation(fields: [customerRequirementId], references: [id], onDelete: Cascade)
+
+  @@unique([customerRequirementId, goalName])
+  @@index([customerRequirementId])
+}
+
+model CustomerRequirementPhysicalActivity {
+  id                    String              @id @default(uuid())
+  customerRequirementId String
+  activityName          String
+  otherDetail           String?
+  createdAt             DateTime            @default(now())
+  customerRequirement   CustomerRequirement @relation(fields: [customerRequirementId], references: [id], onDelete: Cascade)
+
+  @@unique([customerRequirementId, activityName])
+  @@index([customerRequirementId])
+}
+
+model CustomerRequirementMealPreference {
+  id                    String              @id @default(uuid())
+  customerRequirementId String
+  preferenceName        String
+  createdAt             DateTime            @default(now())
+  customerRequirement   CustomerRequirement @relation(fields: [customerRequirementId], references: [id], onDelete: Cascade)
+
+  @@unique([customerRequirementId, preferenceName])
+  @@index([customerRequirementId])
+}
+
+// ---------- Phase 4: WhatsApp Business Cloud API Integration ----------
+
+enum WhatsAppConsentStatus {
+  GRANTED
+  REVOKED
+}
+
+enum WhatsAppConsentSource {
+  WEB_POST_INTEREST_FORM
+  WEB_RESULTS_PAGE
+  WHATSAPP_STOP_KEYWORD
+  ADMIN_MANUAL
+}
+
+enum WhatsAppConsentEventType {
+  CONSENT_GRANTED
+  CONSENT_REVOKED
+  CONSENT_REGRANTED
+}
+
+enum WhatsAppFlowState {
+  WELCOME_PENDING
+  AWAITING_TIME_PREFERENCE_CHOICE
+  AWAITING_PREFERRED_TIME_TEXT
+  COMPLETED_WITH_TIME
+  COMPLETED_ANYTIME
+  MANUAL_HANDOFF
+  OPTED_OUT
+  FAILED
+}
+
+enum WhatsAppTimePreferenceChoice {
+  HAS_PREFERRED_TIME
+  ANYTIME
+}
+
+enum WhatsAppMessageDirection {
+  OUTBOUND
+  INBOUND
+}
+
+enum WhatsAppMessageType {
+  TEMPLATE
+  INTERACTIVE_BUTTON
+  BUTTON_REPLY
+  INTERACTIVE_REPLY
+  TEXT
+  MEDIA
+  UNSUPPORTED
+}
+
+enum WhatsAppMessageStatus {
+  QUEUED
+  ACCEPTED
+  SENT
+  DELIVERED
+  READ
+  FAILED
+  RECEIVED
+  CANCELLED
+}
+
+enum WhatsAppWebhookEventType {
+  INBOUND_MESSAGE
+  MESSAGE_STATUS
+  UNKNOWN
+}
+
+enum WhatsAppWebhookProcessingStatus {
+  RECEIVED
+  PROCESSING
+  PROCESSED
+  IGNORED
+  FAILED
+}
+
+model WhatsAppConsent {
+  id                    String                 @id @default(uuid())
+  customerRequirementId String                 @unique
+  phoneNormalized       String
+  waId                  String
+  status                WhatsAppConsentStatus  @default(GRANTED)
+  consentedAt           DateTime
+  revokedAt             DateTime?
+  consentSource         WhatsAppConsentSource
+  policyVersion         String
+  consentTextSnapshot   String
+  revocationSource      WhatsAppConsentSource?
+  revocationReason      String?
+  ipAddress             String?
+  userAgent             String?
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+  customerRequirement   CustomerRequirement    @relation(fields: [customerRequirementId], references: [id], onDelete: Restrict)
+  events                WhatsAppConsentEvent[]
+
+  @@index([waId, status])
+  @@index([status, consentedAt])
+}
+
+model WhatsAppConsentEvent {
+  id                    String                   @id @default(uuid())
+  whatsAppConsentId     String
+  customerRequirementId String
+  phoneNormalized       String
+  waId                  String
+  previousStatus        WhatsAppConsentStatus?
+  newStatus             WhatsAppConsentStatus
+  eventType             WhatsAppConsentEventType
+  consentSource         WhatsAppConsentSource
+  consentTextSnapshot   String
+  policyVersion         String
+  eventTimestamp        DateTime
+  ipAddress             String?
+  userAgent             String?
+  revocationReason      String?
+  createdAt             DateTime                 @default(now())
+  whatsAppConsent       WhatsAppConsent          @relation(fields: [whatsAppConsentId], references: [id], onDelete: Restrict)
+  customerRequirement   CustomerRequirement      @relation(fields: [customerRequirementId], references: [id], onDelete: Restrict)
+  conversations         WhatsAppConversation[]
+  suppressionsRevoked   WhatsAppSuppression[]    @relation("SuppressionRevocationEvent")
+  suppressionsReconsent WhatsAppSuppression[]    @relation("SuppressionReconsentEvent")
+
+  @@index([whatsAppConsentId, eventTimestamp])
+  @@index([customerRequirementId, eventTimestamp])
+  @@index([waId, eventTimestamp])
+  @@index([eventType, eventTimestamp])
+}
+
+model WhatsAppSuppression {
+  id                   String                @id @default(uuid())
+  waId                 String                @unique
+  phoneNormalized      String
+  suppressedAt         DateTime
+  reason               String
+  sourceConversationId String?
+  revocationEventId    String?
+  reconsentEventId     String?
+  reconsentedAt        DateTime?
+  isActive             Boolean               @default(true)
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+  sourceConversation   WhatsAppConversation? @relation(fields: [sourceConversationId], references: [id], onDelete: SetNull)
+  revocationEvent      WhatsAppConsentEvent? @relation("SuppressionRevocationEvent", fields: [revocationEventId], references: [id], onDelete: Restrict)
+  reconsentEvent       WhatsAppConsentEvent? @relation("SuppressionReconsentEvent", fields: [reconsentEventId], references: [id], onDelete: Restrict)
+
+  @@index([isActive])
+  @@index([sourceConversationId])
+  @@index([revocationEventId])
+  @@index([reconsentEventId])
+}
+
+model WhatsAppConversation {
+  id                       String                        @id @default(uuid())
+  customerRequirementId    String
+  userId                   String?
+  phoneNumberId            String
+  waId                     String
+  attemptNumber            Int                           @default(1)
+  consentEventId           String?
+  flowState                WhatsAppFlowState             @default(WELCOME_PENDING)
+  nudgeCount               Int                           @default(0)
+  preferredTimeChoice      WhatsAppTimePreferenceChoice?
+  preferredContactTimeText String?
+  preferredTimeRespondedAt DateTime?
+  finalThankYouSentAt      DateTime?
+  automationStoppedAt      DateTime?
+  customerWindowExpiresAt  DateTime?
+  lastInboundAt            DateTime?
+  lastOutboundAt           DateTime?
+  isActive                 Boolean                       @default(true)
+  createdAt                DateTime                      @default(now())
+  updatedAt                DateTime                      @updatedAt
+  customerRequirement      CustomerRequirement           @relation(fields: [customerRequirementId], references: [id], onDelete: Restrict)
+  user                     User?                         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  consentEvent             WhatsAppConsentEvent?         @relation(fields: [consentEventId], references: [id], onDelete: Restrict)
+  messages                 WhatsAppMessage[]
+  suppressions             WhatsAppSuppression[]
+
+  @@unique([customerRequirementId, phoneNumberId, attemptNumber])
+  @@unique([consentEventId, phoneNumberId])
+  @@index([customerRequirementId])
+  @@index([customerRequirementId, phoneNumberId])
+  @@index([userId])
+  @@index([phoneNumberId, waId])
+  @@index([flowState, updatedAt])
+  @@index([consentEventId])
+}
+
+model WhatsAppMessage {
+  id                    String                   @id @default(uuid())
+  conversationId        String
+  customerRequirementId String
+  direction             WhatsAppMessageDirection
+  messageType           WhatsAppMessageType
+  metaMessageId         String?                  @unique
+  replyToMetaMessageId  String?
+  idempotencyKey        String?                  @unique
+  senderPhoneNumberId   String
+  recipientWaId         String
+  templateName          String?
+  templateLanguage      String?
+  interactiveReplyId    String?
+  interactiveReplyTitle String?
+  bodyText              String?
+  metadataJson          Json?
+  deliveryStatus        WhatsAppMessageStatus    @default(QUEUED)
+  sentAt                DateTime?
+  deliveredAt           DateTime?
+  readAt                DateTime?
+  failedAt              DateTime?
+  cancelledAt           DateTime?
+  cancellationReason    String?
+  metaTimestamp         DateTime?
+  metaErrorCode         Int?
+  metaErrorTitle        String?
+  metaErrorMessage      String?
+  retryCount            Int                      @default(0)
+  maxAttempts           Int                      @default(3)
+  nextRetryAt           DateTime?
+  createdAt             DateTime                 @default(now())
+  updatedAt             DateTime                 @updatedAt
+  conversation          WhatsAppConversation     @relation(fields: [conversationId], references: [id], onDelete: Restrict)
+  customerRequirement   CustomerRequirement      @relation(fields: [customerRequirementId], references: [id], onDelete: Restrict)
+
+  @@index([conversationId, createdAt])
+  @@index([customerRequirementId, createdAt])
+  @@index([deliveryStatus, nextRetryAt])
+  @@index([replyToMetaMessageId])
+}
+
+model WhatsAppWebhookEvent {
+  id               String                          @id @default(uuid())
+  dedupeKey        String                          @unique
+  eventType        WhatsAppWebhookEventType
+  phoneNumberId    String?
+  metaMessageId    String?
+  waId             String?
+  processingStatus WhatsAppWebhookProcessingStatus @default(RECEIVED)
+  payload          Json?
+  errorMessage     String?
+  retryCount       Int                             @default(0)
+  nextRetryAt      DateTime?
+  receivedAt       DateTime                        @default(now())
+  processedAt      DateTime?
+
+  @@index([processingStatus, nextRetryAt])
+  @@index([metaMessageId])
+  @@index([receivedAt])
+  @@index([phoneNumberId, waId])
 }

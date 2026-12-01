@@ -7,8 +7,15 @@ if (!connectionString) {
   throw new Error("DATABASE_URL is not set");
 }
 
+const rawPoolMax = Number.parseInt(process.env.PG_POOL_MAX ?? "5", 10);
+const poolMax =
+  Number.isSafeInteger(rawPoolMax) && rawPoolMax >= 1 && rawPoolMax <= 20
+    ? rawPoolMax
+    : 5;
+
 const adapter = new PrismaPg({
   connectionString,
+  max: poolMax,
 });
 
 const globalForPrisma = globalThis as unknown as {
@@ -21,6 +28,4 @@ export const prisma =
     adapter,
   });
 
-if (process.env.NODE_ENV !== "production") {
-  globalForPrisma.prisma = prisma;
-}
+globalForPrisma.prisma = prisma;
